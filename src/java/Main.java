@@ -8,7 +8,7 @@ public final class Main {
     private Main() {}
     private static void help() {
         System.out.println("Commands (dates: YYYY-MM-DD):");
-        System.out.println("  search <date>");
+        System.out.println("  search <date|-> [filter=value ...]  (use - without availability date)");
         System.out.println("  book <objectId> <clientId> <employeeId> <date>");
         System.out.println("  sale <employeeId> <clientId> <contractTypeId> <date> <objectId:price>...");
         System.out.println("  certificate <saleItemId> <date>");
@@ -19,14 +19,35 @@ public final class Main {
     private static void requireCount(String[] args, int count) {
         if (args.length != count) throw new IllegalArgumentException("Incorrect number of arguments; use help");
     }
+    private static Map<String,Object> searchCriteria(String[] args) {
+        if (args.length < 2) throw new IllegalArgumentException("Use search <date|-> [filter=value ...]");
+        Map<String,Object> criteria=new LinkedHashMap<>();
+        if (!args[1].equals("-")) criteria.put("available_on",LocalDate.parse(args[1]).toString());
+        for (int i=2; i<args.length; i++) {
+            int equals=args[i].indexOf('=');
+            if (equals <= 0 || equals == args[i].length()-1) throw new IllegalArgumentException("Use filter=value");
+            String key=args[i].substring(0,equals), value=args[i].substring(equals+1);
+            Object parsed;
+            switch (key) {
+                case "floor": case "rooms_count": case "type_id":
+                case "real_estate_status_id": case "construction_status_id": parsed=Integer.parseInt(value); break;
+                case "min_price": case "max_price": parsed=Long.parseLong(value); break;
+                case "min_area": case "max_area": parsed=Double.parseDouble(value); break;
+                case "city": parsed=value; break;
+                case "min_completion_date": case "max_completion_date": parsed=LocalDate.parse(value).toString(); break;
+                default: throw new IllegalArgumentException("Unknown search filter: " + key);
+            }
+            if (criteria.putIfAbsent(key,parsed)!=null) throw new IllegalArgumentException("Duplicate search filter: " + key);
+        }
+        return criteria;
+    }
     public static void main(String[] args) {
         if (args.length == 0 || args[0].equals("help")) { help(); return; }
         try {
             PostgresRepository db = PostgresRepository.fromEnvironment();
             switch (args[0]) {
                 case "search": {
-                    requireCount(args, 2);
-                    List<RealEstateObject> objects = db.search(Map.of("available_on", LocalDate.parse(args[1]).toString()));
+                    List<RealEstateObject> objects = db.search(searchCriteria(args));
                     System.out.println("Objects: " + objects.stream().map(RealEstateObject::getId).toList());
                     break;
                 }

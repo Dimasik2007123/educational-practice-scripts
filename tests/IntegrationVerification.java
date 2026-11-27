@@ -51,6 +51,16 @@ public final class IntegrationVerification {
             check(ids(db.search(Map.of("city","Москва","min_price",7000000,"max_price",8500000))).equals(List.of(1,2,3,4)),
                 "S03","ordinary price and city filters match KT3");
             check(ids(db.search(Map.of("city","no such city"))).isEmpty(),"S04","empty search result");
+            String searchJava=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
+            ProcessBuilder searchProcess=new ProcessBuilder(searchJava,"-cp",System.getProperty("java.class.path"),"Main",
+                "search","-","city=Москва","min_price=7000000","max_price=8500000").redirectErrorStream(true);
+            searchProcess.environment().put("KT4_DB_URL",url);
+            searchProcess.environment().put("KT4_DB_USER",user);
+            searchProcess.environment().put("KT4_DB_PASSWORD",password);
+            Process cliSearch=searchProcess.start();
+            String searchOutput=new String(cliSearch.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            check(cliSearch.waitFor()==0 && searchOutput.contains("Objects: [1, 2, 3, 4]"),
+                "S05","console search accepts city and price filters");
             Booking booking=db.book(1,1,1,DAY);
             check(booking.getId()==4 && booking.getExpirationDate().equals(DAY.plusDays(14))
                 && scalar(url,user,password,"SELECT real_estate_status_id FROM real_estate_object WHERE id=1")==3,

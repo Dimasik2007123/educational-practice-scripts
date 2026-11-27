@@ -48,12 +48,13 @@ $kt4Driver = Join-Path $env:USERPROFILE '.m2\repository\org\postgresql\postgresq
 $kt4Classpath = "src/java/target/classes;$kt4Driver"
 java -cp $kt4Classpath Main help
 java -cp $kt4Classpath Main search 2026-10-13
+java -cp $kt4Classpath Main search - city=Москва min_price=7000000 max_price=8500000
 java -cp $kt4Classpath Main report 2026-01-01 2026-10-13
 ```
 
 Приведён стандартный путь локального репозитория Maven. Если в настройках Maven задан другой `localRepository`, укажите расположение драйвера из него. В Linux/macOS разделитель элементов `classpath` — `:` вместо `;`.
 
-На данных из `seed.sql` поиск возвращает идентификаторы `[1, 3, 6]`, а отчёт — одну сделку на 9 000 000 рублей. Критерий доступности проверяет период от даты начала до даты начала плюс 14 дней включительно.
+На данных из `seed.sql` поиск по доступности возвращает идентификаторы `[1, 3, 6]`, поиск по городу и цене — `[1, 2, 3, 4]`, а отчёт — одну сделку на 9 000 000 рублей. Критерий доступности проверяет период от даты начала до даты начала плюс 14 дней включительно. Вместо даты укажите `-`, чтобы искать без проверки доступности. Дополнительные фильтры задаются как `имя=значение`: `floor`, `rooms_count`, `city`, `min_price`, `max_price`, `min_area`, `max_area`, `type_id`, `real_estate_status_id`, `construction_status_id`, `min_completion_date`, `max_completion_date`. Значения с пробелами заключайте в кавычки, например `"city=Нижний Новгород"`.
 
 ## 4. Пример изменяющих операций
 
