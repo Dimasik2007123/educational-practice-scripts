@@ -99,6 +99,9 @@ public class AgencyData {
         if (!(value instanceof Map<?,?>)) throw new IllegalArgumentException("Expected JSON object");
         return new AgencyData((Map<String,Object>)value);
     }
+    static AgencyData fromRows(Map<String,Object> data) {
+        return new AgencyData(data);
+    }
     public List<RealEstateObject> getProperties() { return Collections.unmodifiableList(properties); }
     public List<Client> getClients() { return Collections.unmodifiableList(clients); }
     public List<Employee> getEmployees() { return Collections.unmodifiableList(employees); }

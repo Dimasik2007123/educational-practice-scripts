@@ -1,31 +1,77 @@
-import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.*;
-import java.util.stream.Collectors;
 
-public class Main {
-    public static void main(String[] args) throws Exception {
-        Path path = Path.of(args.length > 0 ? args[0] : "src/java/data.json");
-        LocalDate date = LocalDate.parse(args.length > 1 ? args[1] : "2026-10-13");
-        AgencyData data = AgencyData.load(path);
-        Participant participant = data.getClients().get(0);
-        System.out.println("Участник: " + participant.describe());
-        List<RealEstateObject> found = data.searchObjects(Map.of("city","Москва", "min_price",7000000, "max_price",8500000));
-        System.out.println("1. Найдены объекты: " + found.stream().map(o -> String.valueOf(o.getId())).collect(Collectors.joining(", ")));
-        Booking booking = data.prepareBooking(1,1,1,date).bookObject(data);
-        System.out.println("2. Бронь " + booking.getId() + ": объект 1, до " + booking.getExpirationDate());
-        try { data.prepareBooking(1,2,1,date).bookObject(data); throw new IllegalStateException("Повторная бронь не отклонена"); }
-        catch (IllegalArgumentException e) { System.out.println("Повторная бронь отклонена: " + e.getMessage()); }
-        Sale sale = data.prepareSale(1,1,1,date,"Продажа двух объектов")
-            .createSale(data,List.of(Map.entry(1,8000000L),Map.entry(3,7000000L)));
-        System.out.println("3. Сделка " + sale.getId() + ": объекты 1 и 3");
-        SaleItem item = data.getSaleItems().stream().filter(x -> x.getSaleId() == sale.getId() && x.getRealEstateObjectId() == 1).findFirst().orElseThrow();
-        AcceptanceCertificate certificate = item.registerCertificate(data,date);
-        Keys key = certificate.generateKeyCode(data,date,1);
-        System.out.println("4. Код: " + key.getLockerCode());
-        Map<String,Object> report = data.generateSalesReport(LocalDate.parse("2026-01-01"),date);
-        System.out.println("5. Количество сделок: " + ((Integer) report.get("sales_count")));
-        System.out.println("Сумма сделок: " + ((Long) report.get("sales_total")) + " руб.");
-        System.out.println("История бронирований: " + data.getBookings().size());
+/** Console entry point; data is read from and written to PostgreSQL. */
+public final class Main {
+    private Main() {}
+    private static void help() {
+        System.out.println("Commands (dates: YYYY-MM-DD):");
+        System.out.println("  search <date>");
+        System.out.println("  book <objectId> <clientId> <employeeId> <date>");
+        System.out.println("  sale <employeeId> <clientId> <contractTypeId> <date> <objectId:price>...");
+        System.out.println("  certificate <saleItemId> <date>");
+        System.out.println("  keys <certificateId> <date> <keysTypeId>");
+        System.out.println("  report <startDate> <endDate>");
+    }
+    private static int number(String value) { return Integer.parseInt(value); }
+    private static void requireCount(String[] args, int count) {
+        if (args.length != count) throw new IllegalArgumentException("Incorrect number of arguments; use help");
+    }
+    public static void main(String[] args) {
+        if (args.length == 0 || args[0].equals("help")) { help(); return; }
+        try {
+            PostgresRepository db = PostgresRepository.fromEnvironment();
+            switch (args[0]) {
+                case "search": {
+                    requireCount(args, 2);
+                    List<RealEstateObject> objects = db.search(Map.of("available_on", LocalDate.parse(args[1]).toString()));
+                    System.out.println("Objects: " + objects.stream().map(RealEstateObject::getId).toList());
+                    break;
+                }
+                case "book": {
+                    requireCount(args, 5);
+                    Booking b = db.book(number(args[1]), number(args[2]), number(args[3]), LocalDate.parse(args[4]));
+                    System.out.println("Booking " + b.getId() + "; object " + b.getRealEstateObjectId() + "; until " + b.getExpirationDate());
+                    break;
+                }
+                case "sale": {
+                    if (args.length < 6) throw new IllegalArgumentException("A sale requires at least one objectId:price");
+                    List<Map.Entry<Integer,Long>> items = new ArrayList<>();
+                    for (int i=5; i<args.length; i++) {
+                        String[] parts=args[i].split(":", -1);
+                        if (parts.length != 2) throw new IllegalArgumentException("Use objectId:price");
+                        items.add(Map.entry(number(parts[0]), Long.parseLong(parts[1])));
+                    }
+                    Sale sale = db.sell(number(args[1]),number(args[2]),number(args[3]),LocalDate.parse(args[4]),null,items);
+                    System.out.println("Sale " + sale.getId() + "; total " + sale.calculateTotal());
+                    for (SaleItem item : sale.getItems()) System.out.println("Sale item " + item.getId() + "; object " + item.getRealEstateObjectId());
+                    break;
+                }
+                case "certificate": {
+                    requireCount(args, 3);
+                    AcceptanceCertificate cert = db.registerCertificate(number(args[1]), LocalDate.parse(args[2]));
+                    System.out.println("Certificate " + cert.getId() + "; sale item " + cert.getSaleItemId());
+                    break;
+                }
+                case "keys": {
+                    requireCount(args, 4);
+                    Keys key = db.issueKeys(number(args[1]), LocalDate.parse(args[2]), number(args[3]));
+                    System.out.println("Keys " + key.getId() + "; locker code " + key.getLockerCode());
+                    break;
+                }
+                case "report": {
+                    requireCount(args, 3);
+                    Map<String,Object> report = db.report(LocalDate.parse(args[1]),LocalDate.parse(args[2]));
+                    System.out.println("Sales: " + report.get("sales_count") + "; total: " + report.get("sales_total"));
+                    for (Object row : (List<?>) report.get("rows")) System.out.println(row);
+                    break;
+                }
+                default: throw new IllegalArgumentException("Unknown command; use help");
+            }
+        } catch (IllegalArgumentException | SQLException error) {
+            System.err.println("Error: " + error.getMessage());
+            System.exit(1);
+        }
     }
 }
