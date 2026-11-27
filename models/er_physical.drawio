@@ -1309,7 +1309,7 @@
             <mxRectangle height="30" width="340" as="alternateBounds" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="KT2_ManyToMany" value="PostgreSQL: PK — первичный ключ; FK — внешний ключ&#10;NN — NOT NULL; NULL — допускается NULL; UQ — UNIQUE; CK — CHECK&#10;Составные UNIQUE и тексты CHECK — в db/schema.sql.&#10;Клиент ↔ объект: M:N через booking; история сохраняется.&#10;Пересечения активных броней проверяет Java-программа в транзакции." vertex="1" parent="1" style="shape=rectangle;whiteSpace=wrap;html=0;fontSize=16;fillColor=#fff2cc;strokeColor=#d6b656;">
+        <mxCell id="KT2_ManyToMany" value="PostgreSQL: PK — первичный ключ; FK — внешний ключ&#10;NN — NOT NULL; NULL — допускается NULL; UQ — UNIQUE; CK — CHECK&#10;Составные UNIQUE и тексты CHECK — в db/schema.sql.&#10;Клиент ↔ объект: M:N через booking; история сохраняется.&#10;EXCLUDE: активные брони одного объекта не пересекаются." vertex="1" parent="1" style="shape=rectangle;whiteSpace=wrap;html=0;fontSize=16;fillColor=#fff2cc;strokeColor=#d6b656;">
           <mxGeometry x="500.0" y="280" width="1300" height="190" as="geometry" />
         </mxCell>
       </root>

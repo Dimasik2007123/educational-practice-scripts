@@ -1,4 +1,6 @@
 -- PostgreSQL 15+. Run once on an empty database, before seed.sql.
+-- btree_gist permits a database-level non-overlap rule for active bookings.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 CREATE TABLE position (
     id integer PRIMARY KEY, name varchar(100) NOT NULL UNIQUE,
     salary integer NOT NULL CHECK (salary >= 0)
@@ -49,7 +51,10 @@ CREATE TABLE booking (
     employee_id integer NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
     real_estate_object_id integer NOT NULL REFERENCES real_estate_object(id) ON DELETE RESTRICT,
     status varchar(20) NOT NULL CHECK (status IN ('active', 'cancelled', 'fulfilled')),
-    CHECK (expiration_date >= booking_date)
+    CHECK (expiration_date >= booking_date),
+    CONSTRAINT booking_no_overlapping_active EXCLUDE USING gist
+        (real_estate_object_id WITH =, daterange(booking_date, expiration_date, '[]') WITH &&)
+        WHERE (status = 'active')
 );
 CREATE TABLE sale (
     id integer PRIMARY KEY, sale_date date NOT NULL,
