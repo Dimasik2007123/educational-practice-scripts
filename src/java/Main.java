@@ -1,5 +1,6 @@
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.DateTimeException;
 import java.util.*;
 
 /** Console entry point; data is read from and written to PostgreSQL. */
@@ -69,7 +70,7 @@ public final class Main {
                 }
                 default: throw new IllegalArgumentException("Unknown command; use help");
             }
-        } catch (IllegalArgumentException | SQLException error) {
+        } catch (IllegalArgumentException | DateTimeException | SQLException error) {
             System.err.println("Error: " + error.getMessage());
             System.exit(1);
         }
