@@ -8,7 +8,7 @@ B03 PASS: rejected; IllegalArgumentException
 B04 PASS: rejected bookings changed no rows
 B06 PASS: rejected; PSQLException
 B07 PASS: database rejected direct conflicting SQL insert
-B05 PASS: two concurrent bookings: exactly one succeeded
+B05 PASS: two concurrent bookings: exactly one succeeded and persisted
 D01 PASS: rejected; IllegalArgumentException
 D02 PASS: rejected; PSQLException
 D03 PASS: SQL error rolled back sale, items, object and booking
@@ -26,4 +26,11 @@ K04 PASS: rejected; IllegalArgumentException
 K05 PASS: six-digit key and certificate item persisted
 K06 PASS: rejected; IllegalArgumentException
 K07 PASS: duplicate key request changed no rows
-TOTAL: 28 checks passed; all SQL changes persisted across connections.
+B08 PASS: rejected; IllegalArgumentException
+B09 PASS: first day after previous booking is accepted
+D05 PASS: rejected; IllegalArgumentException
+D06 PASS: minimum positive price 1 is saved
+K08 PASS: rejected; PSQLException
+K09 PASS: rejected; PSQLException
+K10 PASS: both six-digit boundaries are accepted by database constraints
+TOTAL: 35 checks passed; all SQL changes persisted across connections.

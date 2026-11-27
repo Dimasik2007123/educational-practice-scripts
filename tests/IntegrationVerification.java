@@ -62,9 +62,13 @@ public final class IntegrationVerification {
             rejects(() -> exec(url,user,password,"INSERT INTO booking (id,booking_date,expiration_date,client_id,employee_id,real_estate_object_id,status) VALUES (999,'2026-10-13','2026-10-27',2,1,1,'active')"),"B06");
             check(scalar(url,user,password,"SELECT COUNT(*) FROM booking WHERE id=999")==0,"B07","database rejected direct conflicting SQL insert");
             ExecutorService pool=Executors.newFixedThreadPool(2);
+            int winningClient;
             try {
                 Future<Boolean> a=pool.submit(() -> concurrentBook(db,1)), b=pool.submit(() -> concurrentBook(db,2));
-                check(a.get() ^ b.get(),"B05","two concurrent bookings: exactly one succeeded");
+                boolean first=a.get(), second=b.get();
+                check((first ^ second) && scalar(url,user,password,"SELECT COUNT(*) FROM booking WHERE real_estate_object_id=6 AND status='active'")==1,
+                    "B05","two concurrent bookings: exactly one succeeded and persisted");
+                winningClient=first ? 1 : 2;
             } finally { pool.shutdownNow(); }
             int sales=scalar(url,user,password,"SELECT COUNT(*) FROM sale");
             int saleItems=scalar(url,user,password,"SELECT COUNT(*) FROM sale_item");
@@ -124,6 +128,18 @@ public final class IntegrationVerification {
             rejects(() -> db.issueKeys(cert.getId(),DAY,1),"K06");
             check(scalar(url,user,password,"SELECT COUNT(*) FROM keys WHERE id="+key.getId())==1,
                 "K07","duplicate key request changed no rows");
+            rejects(() -> db.book(2,1,1,LocalDate.parse("2026-10-24")),"B08");
+            Booking next=db.book(2,1,1,LocalDate.parse("2026-10-25"));
+            check(next.getBookingDate().equals(LocalDate.parse("2026-10-25")),"B09","first day after previous booking is accepted");
+            rejects(() -> db.sell(1,winningClient,1,DAY,null,List.of(Map.entry(6,0L))),"D05");
+            Sale cheapest=db.sell(1,winningClient,1,DAY,null,List.of(Map.entry(6,1L)));
+            check(cheapest.calculateTotal()==1 && scalar(url,user,password,"SELECT COUNT(*) FROM sale_item WHERE real_estate_object_id=6 AND price=1")==1,
+                "D06","minimum positive price 1 is saved");
+            rejects(() -> exec(url,user,password,"INSERT INTO keys (id,real_estate_object_id,key_set_number,quantity,issue_date,locker_code,keys_type_id) VALUES (997,3,997,1,'2026-10-13',99999,1)"),"K08");
+            rejects(() -> exec(url,user,password,"INSERT INTO keys (id,real_estate_object_id,key_set_number,quantity,issue_date,locker_code,keys_type_id) VALUES (997,3,997,1,'2026-10-13',1000000,1)"),"K09");
+            exec(url,user,password,"INSERT INTO keys (id,real_estate_object_id,key_set_number,quantity,issue_date,locker_code,keys_type_id) VALUES (997,3,997,1,'2026-10-13',999999,1)");
+            check(scalar(url,user,password,"SELECT COUNT(*) FROM keys WHERE locker_code IN (100000,999999)")==2,
+                "K10","both six-digit boundaries are accepted by database constraints");
             System.out.println("TOTAL: " + passed + " checks passed; all SQL changes persisted across connections.");
         } finally {
             // Only the randomly named schema created by this run is removed.
